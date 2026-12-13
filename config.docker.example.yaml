@@ -1,0 +1,101 @@
+# Gateway config for the Docker image (mounted at /config/config.yaml).
+# Host/port come from CLI_GATEWAY_HOST / CLI_GATEWAY_PORT (image default 0.0.0.0:8080).
+# Executables are bare names resolved on PATH:
+#   /opt/cli-bin  (your mounted Linux binaries; searched first)
+#   /opt/cli-tools/bin  (CLIs installed with --build-arg INSTALL_CLIS=...)
+# Remove models for CLIs you don't install.
+#
+# Two models per CLI (see README "Models, tools and sandboxes"):
+#   <name>-cli   `tools: full`: agent with every tool auto-approved, run in a
+#                fresh bwrap sandbox per request (needs the container flags in
+#                compose.yaml)
+#   <name>-chat  `tools: none`: same CLI and login, no tools, for untrusted
+#                input such as scraped web pages. codex has no tools-off mode,
+#                so codex-chat is `read_only`; opencode has neither, so there is
+#                no opencode-chat.
+# The adapter turns `tools` and `model` into its CLI's flags and adds its own
+# protocol args; `extra_args` appends extra options from the adapter's
+# allowlist (README "Models, tools and sandboxes"); anything else is refused. `extends` copies another model and overrides only the keys it
+# sets. Models with the same adapter and executable share one login and must
+# declare the same max_concurrency.
+#
+# No model sets working_directory, so every request runs in a fresh private
+# temp dir under /tmp that is deleted afterwards. To give a model a persistent
+# scratch dir instead, add `working_directory: /workspace` (the compose volume).
+server:
+  request_body_limit_bytes: 33554432
+  max_output_bytes: 8388608
+  kill_grace_seconds: 3
+  queue_size: 32
+  debug_log_prompts: false
+  max_attachments_per_request: 16
+  max_attachment_bytes: 10485760
+
+sandboxes:
+  isolated:
+    backend: bwrap
+    # Optional: executable, ro_binds: ["/extra/ro/path"], env: ["EXTRA_VAR"]
+
+models:
+  claude-cli:
+    adapter: claude
+    executable: claude
+    tools: full
+    sandbox: isolated
+    timeout_seconds: 300
+    # Sandboxes refresh their own copy of the login (OAuth refresh tokens may
+    # rotate): keep 1 unless the CLI uses an API key / long-lived token env var.
+    max_concurrency: 1
+  claude-chat:
+    extends: claude-cli
+    tools: none
+
+  codex-cli:
+    adapter: codex
+    executable: codex
+    tools: full
+    sandbox: isolated
+    timeout_seconds: 300
+    # Each sandbox refreshes its own copy of the login; OpenAI rotates refresh
+    # tokens, so keep one run at a time per login.
+    max_concurrency: 1
+  codex-chat:
+    extends: codex-cli
+    # Codex's own read-only sandbox: it can still run read-only commands.
+    tools: read_only
+
+  antigravity-cli:
+    adapter: antigravity
+    executable: agy
+    tools: full
+    sandbox: isolated
+    timeout_seconds: 300
+    max_concurrency: 1
+  antigravity-chat:
+    extends: antigravity-cli
+    # Every agy tool category denied. For requests with staged binary/media
+    # attachments, the adapter scopes `read_file` strictly to the request's
+    # private attachment dir while keeping everything else denied.
+    tools: none
+
+  grok-cli:
+    adapter: grok
+    executable: grok
+    tools: full
+    sandbox: isolated
+    timeout_seconds: 300
+    max_concurrency: 1
+  grok-chat:
+    extends: grok-cli
+    tools: none
+
+  opencode-cli:
+    adapter: opencode
+    executable: opencode
+    # opencode's tools run by default and no flag turns them off, so `full` is
+    # its only level and there is no opencode-chat.
+    # Pin a model with `model: PROVIDER/MODEL` (`opencode models` lists them).
+    tools: full
+    sandbox: isolated
+    timeout_seconds: 300
+    max_concurrency: 2

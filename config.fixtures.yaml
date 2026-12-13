@@ -1,0 +1,48 @@
+# Fixture-mode config used by `pnpm run acceptance` (scripts/acceptance.sh).
+# Runs deterministic fake CLI scripts under tests/fixtures/ without real logins
+# or a Linux bwrap sandbox.
+server:
+  host: 127.0.0.1
+  port: 8080
+  request_body_limit_bytes: 33554432
+  max_output_bytes: 8388608
+  kill_grace_seconds: 2
+  queue_size: 8
+  debug_log_prompts: false
+  max_attachments_per_request: 16
+  max_attachment_bytes: 10485760
+
+models:
+  claude-cli:
+    adapter: claude
+    executable: ./tests/fixtures/fake-claude.mjs
+    tools: none
+    timeout_seconds: 30
+    max_concurrency: 2
+  codex-cli:
+    adapter: codex
+    executable: ./tests/fixtures/fake-codex.mjs
+    tools: read_only
+    timeout_seconds: 30
+    max_concurrency: 2
+  antigravity-cli:
+    adapter: antigravity
+    executable: ./tests/fixtures/fake-antigravity.mjs
+    tools: none
+    timeout_seconds: 30
+    max_concurrency: 1
+  grok-cli:
+    adapter: grok
+    executable: ./tests/fixtures/fake-grok.mjs
+    tools: none
+    timeout_seconds: 30
+    max_concurrency: 1
+  opencode-cli:
+    adapter: opencode
+    executable: ./tests/fixtures/fake-opencode.mjs
+    # opencode only offers `tools: full` (no flag turns its tools off); the
+    # fake fixture runs locally without bwrap.
+    tools: full
+    allow_unsandboxed: true
+    timeout_seconds: 30
+    max_concurrency: 2

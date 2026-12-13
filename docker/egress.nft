@@ -1,0 +1,62 @@
+#!/usr/sbin/nft -f
+# cli-gateway egress filter, loaded by docker/entrypoint.sh as container root
+# (needs cap NET_ADMIN, which in a rootless/userns container only reaches the
+# container's own network namespace) before the gateway drops to `node`.
+#
+# Agents run with real tools (sandboxed per request by bwrap, which shares this
+# network namespace), so they must reach the internet (provider APIs, web
+# tools) but never the operator's private networks: the compose network's
+# other services (databases, n8n, ...), the host, the LAN, the tailnet.
+# NEW outbound connections to private/special ranges are rejected; DNS, loopback
+# and replies to inbound clients (e.g. n8n calling the gateway) still work.
+#
+# Override by mounting your own file at /etc/cli-gateway/egress.nft (or point
+# CLI_GATEWAY_EGRESS_RULES at it), e.g. to allow one internal host:
+#   ip daddr 10.89.0.42 tcp dport 11434 accept   (placed before the rejects)
+
+table inet cli_gateway_egress {
+  set private4 {
+    type ipv4_addr
+    flags interval
+    elements = {
+      0.0.0.0/8,          # "this" network
+      10.0.0.0/8,         # RFC 1918 (podman/docker bridges live here)
+      100.64.0.0/10,      # CGNAT / Tailscale
+      169.254.0.0/16,     # link-local, cloud metadata (169.254.169.254)
+      172.16.0.0/12,      # RFC 1918 (docker default bridge)
+      192.0.0.0/24,       # IETF protocol assignments
+      192.168.0.0/16,     # RFC 1918
+      198.18.0.0/15,      # benchmarking
+      224.0.0.0/3         # multicast, reserved, broadcast
+    }
+  }
+
+  set private6 {
+    type ipv6_addr
+    flags interval
+    elements = {
+      ::ffff:0.0.0.0/96,  # IPv4-mapped
+      64:ff9b::/96,       # NAT64 well-known prefix (could map to private IPv4)
+      64:ff9b:1::/48,     # NAT64 local-use prefix
+      fc00::/7,           # ULA (incl. Tailscale fd7a:115c:a1e0::/48)
+      fe80::/10,          # link-local
+      ff00::/8            # multicast
+    }
+  }
+
+  # DNS resolvers from /etc/resolv.conf, added by the entrypoint after loading
+  # this file. DNS is allowed only to them, not to any private host on port 53.
+  set dns4 { type ipv4_addr; }
+  set dns6 { type ipv6_addr; }
+
+  chain output {
+    type filter hook output priority filter; policy accept;
+    ct state established,related accept
+    oifname "lo" accept
+    # DNS to the container's resolvers (podman aardvark-dns on the bridge; docker's 127.0.0.11 is loopback).
+    ip daddr @dns4 meta l4proto { tcp, udp } th dport 53 accept
+    ip6 daddr @dns6 meta l4proto { tcp, udp } th dport 53 accept
+    ip daddr @private4 reject with icmpx admin-prohibited
+    ip6 daddr @private6 reject with icmpx admin-prohibited
+  }
+}

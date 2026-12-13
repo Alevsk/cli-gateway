@@ -1,0 +1,65 @@
+server:
+  host: 127.0.0.1
+  port: 8080
+  request_body_limit_bytes: 33554432
+  max_output_bytes: 8388608
+  kill_grace_seconds: 3
+  queue_size: 32
+  debug_log_prompts: false
+  max_attachments_per_request: 16
+  max_attachment_bytes: 10485760
+  # api_key: ...   # optional bearer token (prefer CLI_GATEWAY_API_KEY env var)
+
+# Every model declares `tools` (required); the adapter turns it into its
+# CLI's own permission flags:
+#   none       chat only, no tools          (claude, antigravity, grok)
+#   read_only  tools in a read-only sandbox (codex: no tools-off mode)
+#   full       every tool auto-approved     (all; opencode offers only this)
+# `full` needs a bwrap sandbox, which needs Linux (see config.docker.example.yaml),
+# or `allow_unsandboxed: true` to accept the agent running as your user.
+#
+# Optional per model:
+#   model:             <name>   the CLI's model (its --model flag); unset = CLI default
+#   extra_args:        [..]     extra CLI options from the adapter's allowlist (README), appended
+#   extends:           <id>     copy another model, override only what you set (`null` clears a key)
+#   sandbox:           <name>   a profile under top-level `sandboxes:` (backend: bwrap | none)
+#   credential_files:  [..]     home-relative login files copied into/out of a bwrap sandbox
+#   config_files:      [..]     home-relative CLI config files copied into a bwrap sandbox (read-only copy)
+#   working_directory: <path>   fixed cwd (unset = fresh private temp dir per request, deleted afterwards)
+# Models with the same adapter and executable share one login, so they must
+# declare the same max_concurrency.
+models:
+  claude-cli:
+    adapter: claude
+    executable: claude
+    tools: none
+    timeout_seconds: 300
+    max_concurrency: 2
+  codex-cli:
+    adapter: codex
+    executable: codex
+    tools: read_only
+    timeout_seconds: 300
+    max_concurrency: 2
+  antigravity-cli:
+    adapter: antigravity
+    # Official binary is commonly `agy`; override if your install uses another name.
+    executable: agy
+    tools: none
+    timeout_seconds: 300
+    max_concurrency: 1
+  grok-cli:
+    adapter: grok
+    executable: grok
+    tools: none
+    timeout_seconds: 300
+    max_concurrency: 1
+  opencode-cli:
+    adapter: opencode
+    executable: opencode
+    # opencode has no tools-off mode, so it is always an agent. Run it in the
+    # Docker image (sandboxed) when you can.
+    tools: full
+    allow_unsandboxed: true
+    timeout_seconds: 300
+    max_concurrency: 2

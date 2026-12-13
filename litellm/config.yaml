@@ -1,0 +1,44 @@
+# LiteLLM config for the local (non-Docker) stack started by `make start`.
+# LITELLM_GATEWAY_KEY is the bearer LiteLLM sends to the gateway. The scripts
+# set it to $CLI_GATEWAY_API_KEY when that is set (gateway auth on), else to a
+# dummy value the gateway ignores.
+# api_base assumes the gateway's default port 8080. `make start` (and
+# scripts/acceptance.sh) rewrite it into .run/litellm.config.yaml when
+# GATEWAY_PORT is set to something else.
+model_list:
+  - model_name: claude-sub
+    litellm_params:
+      model: openai/claude-cli
+      api_base: http://127.0.0.1:8080/v1
+      api_key: os.environ/LITELLM_GATEWAY_KEY
+  - model_name: codex-sub
+    litellm_params:
+      model: openai/codex-cli
+      api_base: http://127.0.0.1:8080/v1
+      api_key: os.environ/LITELLM_GATEWAY_KEY
+  - model_name: antigravity-sub
+    litellm_params:
+      model: openai/antigravity-cli
+      api_base: http://127.0.0.1:8080/v1
+      api_key: os.environ/LITELLM_GATEWAY_KEY
+  - model_name: grok-sub
+    litellm_params:
+      model: openai/grok-cli
+      api_base: http://127.0.0.1:8080/v1
+      api_key: os.environ/LITELLM_GATEWAY_KEY
+  - model_name: opencode-sub
+    litellm_params:
+      model: openai/opencode-cli
+      api_base: http://127.0.0.1:8080/v1
+      api_key: os.environ/LITELLM_GATEWAY_KEY
+
+general_settings:
+  # Read from the environment; `make start` defaults it to sk-local for
+  # localhost-only use. Use a strong key (openssl rand -hex 32) before exposing
+  # LiteLLM beyond 127.0.0.1. Docker uses litellm/config.docker.yaml instead.
+  master_key: os.environ/LITELLM_MASTER_KEY
+  # Localhost-only dev config: permits the weak sk-local default.
+  dangerously_permit_weak_or_unset_master_key: true
+
+litellm_settings:
+  drop_params: true

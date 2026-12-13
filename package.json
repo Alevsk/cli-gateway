@@ -1,0 +1,54 @@
+{
+  "name": "cli-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OpenAI-compatible gateway for locally installed subscription-authenticated AI CLIs with LiteLLM",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "cli-gateway": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "acceptance": "bash scripts/acceptance.sh"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "openai",
+    "openai-compatible",
+    "gateway",
+    "proxy",
+    "cli",
+    "litellm",
+    "llm",
+    "ai-cli",
+    "agents"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "js-yaml": "^4.1.0",
+    "uuid": "^11.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  },
+  "packageManager": "pnpm@10.27.0",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

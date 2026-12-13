@@ -1,0 +1,150 @@
+# Full catalog example for the Docker image: every model of every subscription CLI, two Claude
+# accounts, and two fallback lists. Copy it to config.docker.yaml (git-ignored), keep the CLIs and
+# accounts you use, then mount it at /config/config.yaml. Runs in the Docker image (bwrap sandbox:
+# see README "Sandbox" for the container flags). Log each CLI/account in once: docs/authentication.md.
+#
+# Model ids (what /v1/models lists, e.g. in Open WebUI):
+#   <cli>/<model>        agent: `tools: full` (every tool auto-approved) in a fresh bwrap sandbox per request
+#   <cli>/<model>:chat   same model and login, `tools: none`: for untrusted input (scraped pages, RSS...).
+#                        codex has no tools-off mode, so its twin is `:read-only`; opencode has neither.
+#   chat / agent         fallback lists (top of `models`): stable ids for apps; members are tried in order
+#                        and the next one answers when a login is out of quota (README "Fallback lists").
+#
+# Logins: one per CLI, one per Claude account (`account:`). Models of one login share its concurrency
+# limit (max_concurrency 1: OAuth refresh tokens rotate); different logins run in parallel.
+#
+# The model names below are what each CLI offered in December 2026; plans differ and change. List
+# yours with `agy models`, `codex debug models`, `grok models`, `opencode models` (and Claude Code's
+# `opus` / `sonnet` / `haiku` aliases). A model your plan doesn't include fails with the CLI's error.
+server:
+  request_body_limit_bytes: 33554432
+  max_output_bytes: 8388608
+  kill_grace_seconds: 3
+  queue_size: 32
+  fallback_cooldown_seconds: 300   # skip a quota-refused member this long when its CLI gave no reset time
+
+sandboxes:
+  isolated:
+    backend: bwrap
+
+# Shared settings (top-level `x-` keys are ignored by the gateway; models merge them with `<<:`).
+x-agent: &agent
+  tools: full
+  sandbox: isolated
+  timeout_seconds: 300
+  max_concurrency: 1
+x-agy: &agy { <<: *agent, adapter: antigravity, executable: agy }
+x-claude-personal: &claude-personal { <<: *agent, adapter: claude, executable: claude, account: personal }
+x-claude-work: &claude-work { <<: *agent, adapter: claude, executable: claude, account: work }
+x-codex: &codex { <<: *agent, adapter: codex, executable: codex }
+x-grok: &grok { <<: *agent, adapter: grok, executable: grok }
+x-opencode: &opencode { <<: *agent, adapter: opencode, executable: opencode }
+
+models:
+  # --- Fallback lists: one tools level and sandbox per list; reorder to choose which login is used first ---
+  chat:                          # no tools
+    - agy/gemini-4-neon-medium:chat
+    - agy/claude-sonnet-5-5-medium:chat
+    - claude-personal/sonnet:chat
+    - claude-work/sonnet:chat
+    - grok/grok-4.7:chat
+  agent:                         # tools: full, sandboxed
+    - agy/gemini-4-neon-medium
+    - agy/claude-sonnet-5-5-medium
+    - claude-personal/sonnet
+    - claude-work/sonnet
+    - codex/gpt-6.2-sol
+    - grok/grok-4.7
+    - opencode/glm-5.4
+
+  # --- agy: Gemini models, plus Claude models on agy's separate "Claude and GPT" quota ---
+  agy/gemini-4-neon-xhigh:      { <<: *agy, model: gemini-4-neon-xhigh }
+  agy/gemini-4-neon-xhigh:chat: { <<: *agy, model: gemini-4-neon-xhigh, tools: none }
+  agy/gemini-4-neon-high:      { <<: *agy, model: gemini-4-neon-high }
+  agy/gemini-4-neon-high:chat: { <<: *agy, model: gemini-4-neon-high, tools: none }
+  agy/gemini-4-neon-medium:      { <<: *agy, model: gemini-4-neon-medium }
+  agy/gemini-4-neon-medium:chat: { <<: *agy, model: gemini-4-neon-medium, tools: none }
+  agy/gemini-4-neon-low:      { <<: *agy, model: gemini-4-neon-low }
+  agy/gemini-4-neon-low:chat: { <<: *agy, model: gemini-4-neon-low, tools: none }
+  agy/gemini-4-carbon-high:      { <<: *agy, model: gemini-4-carbon-high }
+  agy/gemini-4-carbon-high:chat: { <<: *agy, model: gemini-4-carbon-high, tools: none }
+  agy/gemini-4-carbon-medium:      { <<: *agy, model: gemini-4-carbon-medium }
+  agy/gemini-4-carbon-medium:chat: { <<: *agy, model: gemini-4-carbon-medium, tools: none }
+  agy/gemini-4-carbon-low:      { <<: *agy, model: gemini-4-carbon-low }
+  agy/gemini-4-carbon-low:chat: { <<: *agy, model: gemini-4-carbon-low, tools: none }
+  agy/gemini-4-hydrogen-xhigh:      { <<: *agy, model: gemini-4-hydrogen-xhigh }
+  agy/gemini-4-hydrogen-xhigh:chat: { <<: *agy, model: gemini-4-hydrogen-xhigh, tools: none }
+  agy/gemini-4-hydrogen-high:      { <<: *agy, model: gemini-4-hydrogen-high }
+  agy/gemini-4-hydrogen-high:chat: { <<: *agy, model: gemini-4-hydrogen-high, tools: none }
+  agy/gemini-4-hydrogen-medium:      { <<: *agy, model: gemini-4-hydrogen-medium }
+  agy/gemini-4-hydrogen-medium:chat: { <<: *agy, model: gemini-4-hydrogen-medium, tools: none }
+  agy/gemini-4-hydrogen-low:      { <<: *agy, model: gemini-4-hydrogen-low }
+  agy/gemini-4-hydrogen-low:chat: { <<: *agy, model: gemini-4-hydrogen-low, tools: none }
+  agy/gemini-pro-orchestrator-argon:      { <<: *agy, model: gemini-pro-orchestrator-argon }
+  agy/gemini-pro-orchestrator-argon:chat: { <<: *agy, model: gemini-pro-orchestrator-argon, tools: none }
+  agy/gemini-pro-orchestrator-neon:      { <<: *agy, model: gemini-pro-orchestrator-neon }
+  agy/gemini-pro-orchestrator-neon:chat: { <<: *agy, model: gemini-pro-orchestrator-neon, tools: none }
+  agy/gemini-pro-orchestrator:      { <<: *agy, model: gemini-pro-orchestrator }
+  agy/gemini-pro-orchestrator:chat: { <<: *agy, model: gemini-pro-orchestrator, tools: none }
+  agy/claude-opus-5-5-high:      { <<: *agy, model: claude-opus-5-5-high }
+  agy/claude-opus-5-5-high:chat: { <<: *agy, model: claude-opus-5-5-high, tools: none }
+  agy/claude-opus-5-5-medium:      { <<: *agy, model: claude-opus-5-5-medium }
+  agy/claude-opus-5-5-medium:chat: { <<: *agy, model: claude-opus-5-5-medium, tools: none }
+  agy/claude-opus-5-5-low:      { <<: *agy, model: claude-opus-5-5-low }
+  agy/claude-opus-5-5-low:chat: { <<: *agy, model: claude-opus-5-5-low, tools: none }
+  agy/claude-sonnet-5-5-high:      { <<: *agy, model: claude-sonnet-5-5-high }
+  agy/claude-sonnet-5-5-high:chat: { <<: *agy, model: claude-sonnet-5-5-high, tools: none }
+  agy/claude-sonnet-5-5-medium:      { <<: *agy, model: claude-sonnet-5-5-medium }
+  agy/claude-sonnet-5-5-medium:chat: { <<: *agy, model: claude-sonnet-5-5-medium, tools: none }
+  agy/claude-sonnet-5-5-low:      { <<: *agy, model: claude-sonnet-5-5-low }
+  agy/claude-sonnet-5-5-low:chat: { <<: *agy, model: claude-sonnet-5-5-low, tools: none }
+
+  # --- claude, account `personal` (own login and quota: cli-gateway-login claude-personal/opus) ---
+  claude-personal/opus:      { <<: *claude-personal, model: opus }
+  claude-personal/opus:chat: { <<: *claude-personal, model: opus, tools: none }
+  claude-personal/sonnet:      { <<: *claude-personal, model: sonnet }
+  claude-personal/sonnet:chat: { <<: *claude-personal, model: sonnet, tools: none }
+  claude-personal/haiku:      { <<: *claude-personal, model: haiku }
+  claude-personal/haiku:chat: { <<: *claude-personal, model: haiku, tools: none }
+
+  # --- claude, account `work` (own login and quota: cli-gateway-login claude-work/opus) ---
+  claude-work/opus:      { <<: *claude-work, model: opus }
+  claude-work/opus:chat: { <<: *claude-work, model: opus, tools: none }
+  claude-work/sonnet:      { <<: *claude-work, model: sonnet }
+  claude-work/sonnet:chat: { <<: *claude-work, model: sonnet, tools: none }
+  claude-work/haiku:      { <<: *claude-work, model: haiku }
+  claude-work/haiku:chat: { <<: *claude-work, model: haiku, tools: none }
+
+  # --- codex (ChatGPT login); `:read-only` = codex's read-only sandbox, it has no tools-off mode ---
+  codex/gpt-6.2-sol:           { <<: *codex, model: gpt-6.2-sol }
+  codex/gpt-6.2-sol:read-only: { <<: *codex, model: gpt-6.2-sol, tools: read_only }
+  codex/gpt-6.2-astra:           { <<: *codex, model: gpt-6.2-astra }
+  codex/gpt-6.2-astra:read-only: { <<: *codex, model: gpt-6.2-astra, tools: read_only }
+  codex/gpt-6.1-sol:           { <<: *codex, model: gpt-6.1-sol }
+  codex/gpt-6.1-sol:read-only: { <<: *codex, model: gpt-6.1-sol, tools: read_only }
+  codex/gpt-6.1-terra:           { <<: *codex, model: gpt-6.1-terra }
+  codex/gpt-6.1-terra:read-only: { <<: *codex, model: gpt-6.1-terra, tools: read_only }
+  codex/gpt-6-sol:           { <<: *codex, model: gpt-6-sol }
+  codex/gpt-6-sol:read-only: { <<: *codex, model: gpt-6-sol, tools: read_only }
+  codex/gpt-6-astra:           { <<: *codex, model: gpt-6-astra }
+  codex/gpt-6-astra:read-only: { <<: *codex, model: gpt-6-astra, tools: read_only }
+  codex/gpt-6-luna:           { <<: *codex, model: gpt-6-luna }
+  codex/gpt-6-luna:read-only: { <<: *codex, model: gpt-6-luna, tools: read_only }
+  codex/gpt-5.6-luna:           { <<: *codex, model: gpt-5.6-luna }
+  codex/gpt-5.6-luna:read-only: { <<: *codex, model: gpt-5.6-luna, tools: read_only }
+
+  # --- grok ---
+  grok/grok-4.7:      { <<: *grok, model: grok-4.7 }
+  grok/grok-4.7:chat: { <<: *grok, model: grok-4.7, tools: none }
+  grok/grok-4.7-build-fast:      { <<: *grok, model: grok-4.7-build-fast }
+  grok/grok-4.7-build-fast:chat: { <<: *grok, model: grok-4.7-build-fast, tools: none }
+  grok/grok-4.6:      { <<: *grok, model: grok-4.6 }
+  grok/grok-4.6:chat: { <<: *grok, model: grok-4.6, tools: none }
+  grok/grok-4.5:      { <<: *grok, model: grok-4.5 }
+  grok/grok-4.5:chat: { <<: *grok, model: grok-4.5, tools: none }
+
+  # --- opencode, here with a Z.AI Coding Plan key (`opencode auth login`); any opencode provider works,
+  # model is PROVIDER/MODEL. Agent only: opencode has no tools-off mode ---
+  opencode/glm-5.4:       { <<: *opencode, model: zai-coding-plan/glm-5.4 }
+  opencode/glm-5.3:       { <<: *opencode, model: zai-coding-plan/glm-5.3 }
+  opencode/glm-5.3-flash: { <<: *opencode, model: zai-coding-plan/glm-5.3-flash }

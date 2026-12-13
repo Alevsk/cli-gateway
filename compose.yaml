@@ -1,0 +1,114 @@
+# cli-gateway + LiteLLM.
+#
+#   cp .env.example .env              # set LITELLM_MASTER_KEY and CLI_GATEWAY_API_KEY
+#   cp config.docker.example.yaml config.docker.yaml   # optional; then set GATEWAY_CONFIG
+#   docker compose build              # INSTALL_CLIS in .env picks the CLIs baked in
+#   docker compose up -d
+#   docker compose exec -it -u node gateway claude   # one-time interactive login per CLI (see README)
+#
+# Both services publish on 127.0.0.1 only. Anyone who can reach these ports can
+# run your AI subscriptions and the agents' tools; don't change the bind to
+# 0.0.0.0 without putting real auth/TLS in front.
+
+# Pinned so volume names (cli-gateway_claude, ...) don't depend on the checkout
+# directory name; `make docker-run` reuses the same volumes.
+name: cli-gateway
+
+services:
+  gateway:
+    build:
+      context: .
+      args:
+        INSTALL_CLIS: ${INSTALL_CLIS:-claude codex opencode grok}
+    image: cli-gateway:local
+    restart: unless-stopped
+    # The gateway kills running CLIs on SIGTERM and exits within ~kill_grace_seconds.
+    stop_grace_period: 15s
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      CLI_GATEWAY_HOST: 0.0.0.0
+      CLI_GATEWAY_PORT: "8080"
+      CLI_GATEWAY_API_KEY: ${CLI_GATEWAY_API_KEY:?set CLI_GATEWAY_API_KEY in .env (openssl rand -hex 32)}
+      # Refuse to start without the egress filter (docker/egress.nft): agents in
+      # <name>-cli models run real tools and must not reach private networks.
+      CLI_GATEWAY_EGRESS_FILTER: required
+    # Sandboxing (README "Sandbox"):
+    #   NET_ADMIN lets the entrypoint load the egress filter into this
+    #   container's own network namespace; the gateway then drops every
+    #   capability before it starts.
+    #   systempaths=unconfined unmasks /proc so bwrap can mount a fresh /proc
+    #   for each request's pid namespace. Docker's default seccomp/AppArmor
+    #   profiles also block the user namespaces bwrap needs; if the gateway
+    #   logs "bwrap sandbox self-test failed", add seccomp=unconfined and
+    #   apparmor=unconfined (rootless podman's defaults already allow them).
+    cap_add:
+      - NET_ADMIN
+    security_opt:
+      - systempaths=unconfined
+    pids_limit: 512
+    # Work dirs and sandbox homes live in /tmp: cap them (memory-backed, counted
+    # against the container's memory limit) so an agent can't fill the host disk.
+    tmpfs:
+      - /tmp:rw,size=512m,mode=1777
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    volumes:
+      # Gateway config (read-only). Defaults to the tracked example; point
+      # GATEWAY_CONFIG at your own copy (e.g. ./config.docker.yaml, git-ignored).
+      - ${GATEWAY_CONFIG:-./config.docker.example.yaml}:/config/config.yaml:ro
+      # Optional persistent scratch dir, only used by models that set
+      # `working_directory: /workspace`. Without it, each request runs in a
+      # fresh private temp dir under /tmp that is deleted afterwards.
+      - workspace:/workspace
+      # CLI auth/state. Must be writable: CLIs refresh tokens and write sessions.
+      # Named volumes by default (log in once inside the container; persists).
+      # On a Linux host you can bind your existing logins instead, e.g.
+      #   - ${HOME}/.claude:/home/node/.claude
+      #   - ${HOME}/.codex:/home/node/.codex
+      #   - ${HOME}/.grok:/home/node/.grok
+      #   - ${HOME}/.config/opencode:/home/node/.config/opencode
+      #   - ${HOME}/.local/share/opencode:/home/node/.local/share/opencode
+      #   - ${HOME}/.gemini/antigravity-cli:/home/node/.gemini/antigravity-cli
+      # macOS hosts: Claude keeps its token in the Keychain, and ~/.codex,
+      # ~/.grok, ~/.local/share/opencode, ~/.gemini/antigravity-cli contain
+      # macOS-only binaries/state; use the named volumes and copy just the token
+      # file in (README "Authenticating the CLIs"), or use token env vars.
+      - claude:/home/node/.claude
+      - codex:/home/node/.codex
+      - grok:/home/node/.grok
+      - opencode-config:/home/node/.config/opencode
+      - opencode-data:/home/node/.local/share/opencode
+      - agy:/home/node/.gemini/antigravity-cli
+      # Logins of models with `account:` (README "Several accounts of one CLI").
+      - accounts:/home/node/.cli-gateway
+      # Optional: Linux CLI binaries from the host instead of INSTALL_CLIS.
+      # Must be linux/<arch> builds (macOS Mach-O binaries will not run).
+      # - ${CLI_BIN_DIR:-./cli-bin}:/opt/cli-bin:ro
+
+  litellm:
+    image: ${LITELLM_IMAGE:-ghcr.io/berriai/litellm:main-stable}
+    restart: unless-stopped
+    depends_on:
+      gateway:
+        condition: service_healthy
+    command: ["--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env (sk- prefix + openssl rand -hex 32)}
+      CLI_GATEWAY_API_KEY: ${CLI_GATEWAY_API_KEY:?set CLI_GATEWAY_API_KEY in .env}
+      CLI_GATEWAY_BASE_URL: http://gateway:8080/v1
+    ports:
+      - "127.0.0.1:${LITELLM_PORT:-4000}:4000"
+    volumes:
+      - ./litellm/config.docker.yaml:/app/config.yaml:ro
+
+volumes:
+  workspace:
+  claude:
+  codex:
+  grok:
+  opencode-config:
+  opencode-data:
+  agy:
+  accounts:

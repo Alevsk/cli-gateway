@@ -1,0 +1,44 @@
+# Only package.json, pnpm-lock.yaml, tsconfig.json, src/, docker/ and config.docker.example.yaml are needed.
+.git
+.github
+node_modules
+dist
+coverage
+.venv
+.run
+.tmp
+tools
+logs
+acceptance-artifacts
+tests
+docs
+*.log
+*.pid
+.DS_Store
+
+# Local config and secrets
+config.yaml
+config.docker.yaml
+.env
+.env.*
+.npmrc
+*.pem
+*.key
+secrets
+auth.json
+.claude*
+.codex
+.grok
+.gemini
+.config
+.local
+cli-bin
+
+# Compose / editor files
+compose*.yaml
+compose*.yml
+docker-compose*.yml
+.idea
+.vscode
+.pnpm-store
+pnpm-store

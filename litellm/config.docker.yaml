@@ -1,0 +1,59 @@
+# LiteLLM config for docker compose. Everything secret or host-specific comes
+# from the environment (see .env.example):
+#   CLI_GATEWAY_BASE_URL  gateway URL on the compose network (http://gateway:8080/v1)
+#   CLI_GATEWAY_API_KEY   bearer token the gateway requires
+#   LITELLM_MASTER_KEY    key clients must send to LiteLLM
+# <name>-sub   -> gateway <name>-chat (tools off; safe for untrusted input)
+# <name>-agent -> gateway <name>-cli  (tools auto-approved, sandboxed per request)
+model_list:
+  - model_name: claude-sub
+    litellm_params:
+      model: openai/claude-chat
+      api_base: os.environ/CLI_GATEWAY_BASE_URL
+      api_key: os.environ/CLI_GATEWAY_API_KEY
+  - model_name: codex-sub
+    litellm_params:
+      model: openai/codex-chat
+      api_base: os.environ/CLI_GATEWAY_BASE_URL
+      api_key: os.environ/CLI_GATEWAY_API_KEY
+  - model_name: antigravity-sub
+    litellm_params:
+      model: openai/antigravity-chat
+      api_base: os.environ/CLI_GATEWAY_BASE_URL
+      api_key: os.environ/CLI_GATEWAY_API_KEY
+  - model_name: grok-sub
+    litellm_params:
+      model: openai/grok-chat
+      api_base: os.environ/CLI_GATEWAY_BASE_URL
+      api_key: os.environ/CLI_GATEWAY_API_KEY
+  - model_name: claude-agent
+    litellm_params:
+      model: openai/claude-cli
+      api_base: os.environ/CLI_GATEWAY_BASE_URL
+      api_key: os.environ/CLI_GATEWAY_API_KEY
+  - model_name: codex-agent
+    litellm_params:
+      model: openai/codex-cli
+      api_base: os.environ/CLI_GATEWAY_BASE_URL
+      api_key: os.environ/CLI_GATEWAY_API_KEY
+  - model_name: antigravity-agent
+    litellm_params:
+      model: openai/antigravity-cli
+      api_base: os.environ/CLI_GATEWAY_BASE_URL
+      api_key: os.environ/CLI_GATEWAY_API_KEY
+  - model_name: grok-agent
+    litellm_params:
+      model: openai/grok-cli
+      api_base: os.environ/CLI_GATEWAY_BASE_URL
+      api_key: os.environ/CLI_GATEWAY_API_KEY
+  - model_name: opencode-agent
+    litellm_params:
+      model: openai/opencode-cli
+      api_base: os.environ/CLI_GATEWAY_BASE_URL
+      api_key: os.environ/CLI_GATEWAY_API_KEY
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+litellm_settings:
+  drop_params: true
